@@ -23,6 +23,7 @@ export const BaseProviders = [
 	'box',
 	'cal',
 	'calendly',
+	'canva',
 	'cloudflare',
 	'cursor',
 	'deepseek',
@@ -99,6 +100,7 @@ export const ProviderDisplayNames = {
 	box: 'Box',
 	cal: 'Cal',
 	calendly: 'Calendly',
+	canva: 'Canva',
 	cloudflare: 'Cloudflare',
 	cursor: 'Cursor',
 	deepseek: 'DeepSeek',
@@ -182,6 +184,7 @@ export type AllProviders =
 	| 'box'
 	| 'cal'
 	| 'calendly'
+	| 'canva'
 	| 'cloudflare'
 	| 'cursor'
 	| 'deepseek'
