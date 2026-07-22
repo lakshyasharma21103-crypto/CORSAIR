@@ -11,7 +11,7 @@ export type CanvasRequestInput = {
 	body?: Record<string, unknown>;
 };
 
-export type CanvasResponse = Record<string, unknown>;
+export type CanvasResponse = unknown;
 
 export type CanvasEndpointInputs = {
 	[K in CanvasOperationName]: CanvasRequestInput;
@@ -60,8 +60,29 @@ export const CanvasEndpointInputSchemas = Object.fromEntries(
 	]),
 ) as { [K in CanvasOperationName]: z.ZodType<CanvasRequestInput> };
 
-const canvasResponseSchema = z.record(z.string(), z.unknown());
+const canvasObjectResponseSchema = z.record(z.string(), z.unknown());
+const canvasArrayResponseSchema = z.array(z.unknown());
+
+function getResponseSchemaForOperation(name: string) {
+	if (
+		name.startsWith('list') ||
+		name.startsWith('getAll') ||
+		name.startsWith('find') ||
+		name.startsWith('getUsers') ||
+		name.startsWith('getCourses') ||
+		name.startsWith('getAssignments') ||
+		name.startsWith('getGroups') ||
+		name.startsWith('getAccounts') ||
+		name.startsWith('getSubmissions')
+	) {
+		return canvasArrayResponseSchema;
+	}
+	return canvasObjectResponseSchema;
+}
 
 export const CanvasEndpointOutputSchemas = Object.fromEntries(
-	Object.keys(canvasOperations).map((name) => [name, canvasResponseSchema]),
-) as { [K in CanvasOperationName]: typeof canvasResponseSchema };
+	Object.keys(canvasOperations).map((name) => [
+		name,
+		getResponseSchemaForOperation(name),
+	]),
+) as { [K in CanvasOperationName]: z.ZodType<unknown> };
