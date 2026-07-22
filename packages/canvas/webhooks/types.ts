@@ -67,6 +67,13 @@ export function verifyCanvasWebhookSignature(
 		return { valid: false, error: 'Missing webhook secret' };
 	}
 
+	if (typeof request.rawBody !== 'string') {
+		return {
+			valid: false,
+			error: 'Missing raw body for signature verification',
+		};
+	}
+
 	try {
 		const hmac = crypto.createHmac('sha256', secret);
 		const digest = hmac.update(request.rawBody).digest('base64');
