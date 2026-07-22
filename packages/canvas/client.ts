@@ -1,16 +1,6 @@
 import type { ApiRequestOptions, OpenAPIConfig } from 'corsair/http';
 import { request } from 'corsair/http';
 
-export class CanvasAPIError extends Error {
-	constructor(
-		message: string,
-		public readonly code?: string,
-	) {
-		super(message);
-		this.name = 'CanvasAPIError';
-	}
-}
-
 /**
  * Canvas LMS instances are self-hosted, so the base URL varies.
  * The token carries the instance URL via the `CANVAS_BASE_URL` env
@@ -76,10 +66,5 @@ export async function makeCanvasRequest<T>(
 		query: query as Record<string, unknown> | undefined,
 	};
 
-	try {
-		return await request<T>(config, requestOptions);
-	} catch (error) {
-		if (error instanceof Error) throw new CanvasAPIError(error.message);
-		throw new CanvasAPIError('Unknown error');
-	}
+	return await request<T>(config, requestOptions);
 }

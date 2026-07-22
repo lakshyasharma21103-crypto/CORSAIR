@@ -4,7 +4,10 @@ import { makeCanvasRequest } from '../client';
 import type { CanvasOperationName } from './operations';
 import { canvasOperations } from './operations';
 import type { CanvasEndpointInputs, CanvasEndpointOutputs } from './types';
-import { CanvasEndpointInputSchemas } from './types';
+import {
+	CanvasEndpointInputSchemas,
+	CanvasEndpointOutputSchemas,
+} from './types';
 
 export function createCanvasEndpoint<K extends CanvasOperationName>(
 	name: K,
@@ -15,19 +18,19 @@ export function createCanvasEndpoint<K extends CanvasOperationName>(
 			rawInput ?? {},
 		) as CanvasEndpointInputs[K];
 		const operation = canvasOperations[name];
+		const baseUrl = ctx.options?.baseUrl || 'https://canvas.instructure.com';
 
-		const response = await makeCanvasRequest<CanvasEndpointOutputs[K]>(
-			operation.path,
-			ctx.key,
-			{
-				method: operation.method,
-				path: input.pathParams,
-				query: input.query,
-				body: input.body,
-			},
-		);
+		const response = await makeCanvasRequest<unknown>(operation.path, ctx.key, {
+			method: operation.method,
+			path: input.pathParams,
+			query: input.query,
+			body: input.body,
+			baseUrl,
+		});
 
 		await logEventFromContext(ctx, eventPath, input, 'completed');
-		return response;
+		return CanvasEndpointOutputSchemas[name].parse(
+			response,
+		) as CanvasEndpointOutputs[K];
 	}) as CanvasEndpoints[K];
 }

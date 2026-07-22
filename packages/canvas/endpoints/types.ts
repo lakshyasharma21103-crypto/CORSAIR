@@ -38,10 +38,18 @@ function createRequestInputSchema(
 	const method: string = operation.method;
 	const needsBody = method === 'POST' || method === 'PUT' || method === 'PATCH';
 
+	if (needsBody) {
+		return z.object({
+			pathParams: pathParamsSchema.optional(),
+			query: querySchema.optional(),
+			body: bodySchema,
+		});
+	}
+
 	return z.object({
 		pathParams: pathParamsSchema.optional(),
 		query: querySchema.optional(),
-		body: needsBody ? bodySchema : bodySchema.optional(),
+		body: bodySchema.optional(),
 	});
 }
 

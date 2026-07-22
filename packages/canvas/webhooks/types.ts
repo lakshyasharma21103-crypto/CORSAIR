@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import type {
 	CorsairWebhookMatcher,
 	RawWebhookRequest,
@@ -57,6 +58,20 @@ export function verifyCanvasWebhookSignature(
 	request: WebhookRequest<CanvasWebhookPayload>,
 	secret: string,
 ): { valid: boolean; error?: string } {
-	// TODO: Implement webhook signature verification
-	return { valid: true };
+	const signature = request.headers['x-canvas-signature'] as string | undefined;
+	if (!signature) {
+		return { valid: false, error: 'Missing x-canvas-signature header' };
+	}
+
+	try {
+		const hmac = crypto.createHmac('sha256', secret);
+		const digest = hmac.update(request.rawBody).digest('base64');
+
+		if (digest !== signature) {
+			return { valid: false, error: 'Invalid signature' };
+		}
+		return { valid: true };
+	} catch (e) {
+		return { valid: false, error: 'Failed to verify signature' };
+	}
 }

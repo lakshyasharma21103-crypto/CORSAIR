@@ -45,3 +45,49 @@ describe('Canvas operations', () => {
 		}
 	});
 });
+
+jest.mock('./client', () => ({
+	makeCanvasRequest: jest.fn().mockResolvedValue({ success: true }),
+}));
+
+import { makeCanvasRequest } from './client';
+import { createCanvasEndpoint } from './endpoints/factory';
+
+describe('Canvas endpoint behavior', () => {
+	beforeEach(() => {
+		jest.clearAllMocks();
+	});
+
+	it('validates input, passes baseUrl to client, and validates output', async () => {
+		// Just test any endpoint since they are generated identically
+		const createCourse = createCanvasEndpoint(
+			'createCourse',
+			'canvas.courses.create',
+		);
+
+		const mockCtx = {
+			key: 'test_token',
+			options: { baseUrl: 'https://test.canvas.com' },
+			logEvent: jest.fn(),
+		} as any;
+
+		const response = await createCourse(mockCtx, {
+			query: { include: ['term'] },
+			pathParams: { account_id: '1' },
+			body: { course: { name: 'Test Course' } },
+		} as any);
+
+		expect(makeCanvasRequest).toHaveBeenCalledWith(
+			'/api/v1/accounts/{account_id}/courses',
+			'test_token',
+			expect.objectContaining({
+				method: 'POST',
+				query: { include: ['term'] },
+				body: { course: { name: 'Test Course' } },
+				baseUrl: 'https://test.canvas.com',
+			}),
+		);
+
+		expect(response).toEqual({ success: true });
+	});
+});
