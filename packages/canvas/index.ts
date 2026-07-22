@@ -563,7 +563,9 @@ export function canvas<const T extends CanvasPluginOptions>(
 		webhookHooks: options.webhookHooks,
 		endpoints: canvasEndpointsNested,
 		webhooks: canvasWebhooksNested,
-		endpointMeta: canvasEndpointMeta,
+		endpointMeta: canvasEndpointMeta satisfies RequiredPluginEndpointMeta<
+			typeof canvasEndpointsNested
+		>,
 		endpointSchemas: canvasEndpointSchemas,
 		webhookSchemas: canvasWebhookSchemas,
 		pluginWebhookMatcher: (request) => {
