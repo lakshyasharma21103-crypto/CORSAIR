@@ -63,6 +63,10 @@ export function verifyCanvasWebhookSignature(
 		return { valid: false, error: 'Missing x-canvas-signature header' };
 	}
 
+	if (!secret) {
+		return { valid: false, error: 'Missing webhook secret' };
+	}
+
 	try {
 		const hmac = crypto.createHmac('sha256', secret);
 		const digest = hmac.update(request.rawBody).digest('base64');
