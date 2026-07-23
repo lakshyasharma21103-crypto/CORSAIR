@@ -18,6 +18,7 @@ export const BaseProviders = [
 	'ahrefs',
 	'airtable',
 	'amplitude',
+	'api2pdf',
 	'asana',
 	'bitwarden',
 	'bluesky',
@@ -100,6 +101,7 @@ export const ProviderDisplayNames = {
 	ahrefs: 'Ahrefs',
 	airtable: 'Airtable',
 	amplitude: 'Amplitude',
+	api2pdf: 'API2PDF',
 	asana: 'Asana',
 	bitwarden: 'Bitwarden',
 	bluesky: 'Bluesky',
@@ -189,6 +191,7 @@ export type AllProviders =
 	| 'ahrefs'
 	| 'airtable'
 	| 'amplitude'
+	| 'api2pdf'
 	| 'asana'
 	| 'bitwarden'
 	| 'bluesky'
