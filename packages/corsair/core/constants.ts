@@ -13,6 +13,7 @@ export type AllErrors =
 	| (string & {});
 
 export const BaseProviders = [
+	'agenty',
 	'agentql',
 	'algolia',
 	'ahrefs',
@@ -95,6 +96,7 @@ export const BaseProviders = [
 ] as const;
 
 export const ProviderDisplayNames = {
+	agenty: 'Agenty',
 	agentql: 'AgentQL',
 	algolia: 'Algolia',
 	ahrefs: 'Ahrefs',
@@ -184,6 +186,7 @@ export function formatProviderDisplayName(plugin: string): string {
 }
 
 export type AllProviders =
+	| 'agenty'
 	| 'agentql'
 	| 'algolia'
 	| 'ahrefs'
