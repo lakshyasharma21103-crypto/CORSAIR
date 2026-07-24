@@ -51,6 +51,7 @@ export const BaseProviders = [
 	'hackernews',
 	'heygen',
 	'hubspot',
+	'huggingface',
 	'insightoai',
 	'instagram',
 	'intercom',
@@ -141,6 +142,7 @@ export const ProviderDisplayNames = {
 	hackernews: 'Hacker News',
 	heygen: 'HeyGen',
 	hubspot: 'HubSpot',
+	huggingface: 'Hugging Face',
 	insightoai: 'Insighto.ai',
 	instagram: 'Instagram',
 	intercom: 'Intercom',
@@ -238,6 +240,7 @@ export type AllProviders =
 	| 'hackernews'
 	| 'heygen'
 	| 'hubspot'
+	| 'huggingface'
 	| 'insightoai'
 	| 'instagram'
 	| 'intercom'
