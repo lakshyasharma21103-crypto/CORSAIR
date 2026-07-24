@@ -33,6 +33,7 @@ export const BaseProviders = [
 	'discord',
 	'dodopayments',
 	'dropbox',
+	'epicgames',
 	'exa',
 	'figma',
 	'firecrawl',
@@ -123,6 +124,7 @@ export const ProviderDisplayNames = {
 	discord: 'Discord',
 	dodopayments: 'Dodo Payments',
 	dropbox: 'Dropbox',
+	epicgames: 'Epic Games',
 	exa: 'Exa',
 	figma: 'Figma',
 	firecrawl: 'Firecrawl',
@@ -220,6 +222,7 @@ export type AllProviders =
 	| 'discord'
 	| 'dodopayments'
 	| 'dropbox'
+	| 'epicgames'
 	| 'exa'
 	| 'figma'
 	| 'firecrawl'

@@ -1,0 +1,408 @@
+/**
+ * Handler-level unit tests: invoke every endpoint function with a mock
+ * HTTP client so path construction, query/body assembly, and function
+ * extraction are covered in CI (Greptile R2 / 5/5).
+ */
+import { logEventFromContext } from 'corsair/core';
+import { makeEpicGamesRequest } from './client';
+import * as Islands from './endpoints/islands';
+import * as RemoteControl from './endpoints/remote-control';
+import type { EpicGamesContext } from './index';
+
+jest.mock('corsair/core', () => ({
+	...jest.requireActual('corsair/core'),
+	logEventFromContext: jest.fn().mockResolvedValue(undefined),
+}));
+
+jest.mock('./client', () => ({
+	...jest.requireActual('./client'),
+	makeEpicGamesRequest: jest.fn(),
+}));
+
+const mockRequest = makeEpicGamesRequest as jest.MockedFunction<
+	typeof makeEpicGamesRequest
+>;
+const mockLog = logEventFromContext as jest.MockedFunction<
+	typeof logEventFromContext
+>;
+
+function mockCtx(overrides: Partial<EpicGamesContext> = {}): EpicGamesContext {
+	return {
+		key: 'test-token',
+		options: {
+			remoteControlBaseUrl: 'http://127.0.0.1:30010',
+			remoteControlBearer: true,
+		},
+		...overrides,
+	} as EpicGamesContext;
+}
+
+beforeEach(() => {
+	mockRequest.mockReset();
+	mockLog.mockClear();
+	mockRequest.mockResolvedValue({ ok: true });
+});
+
+describe('Epic Games island handlers (mocked HTTP)', () => {
+	it('islands.list → GET /islands with size/after/before', async () => {
+		mockRequest.mockResolvedValueOnce({ data: [], links: {}, meta: {} });
+		await Islands.list(mockCtx(), { size: 5, after: 'cursor1' });
+		expect(mockRequest).toHaveBeenCalledWith(
+			'/islands',
+			'test-token',
+			expect.objectContaining({
+				method: 'GET',
+				query: expect.objectContaining({ size: 5, after: 'cursor1' }),
+				bearer: true,
+			}),
+		);
+		expect(mockLog).toHaveBeenCalled();
+	});
+
+	it('islands.get → GET /islands/{code}', async () => {
+		await Islands.get(mockCtx(), { code: '1234-5678-9012' });
+		expect(mockRequest).toHaveBeenCalledWith(
+			'/islands/1234-5678-9012',
+			'test-token',
+			expect.objectContaining({ method: 'GET', bearer: true }),
+		);
+	});
+
+	it('islands.getMetricsByInterval → /metrics when interval omitted', async () => {
+		await Islands.getMetricsByInterval(mockCtx(), { code: 'ABCD-0000' });
+		expect(mockRequest).toHaveBeenCalledWith(
+			'/islands/ABCD-0000/metrics',
+			'test-token',
+			expect.objectContaining({ method: 'GET' }),
+		);
+	});
+
+	it('islands.getMetricsByInterval → /metrics/{interval} when set', async () => {
+		await Islands.getMetricsByInterval(mockCtx(), {
+			code: 'ABCD-0000',
+			interval: 'hour',
+			from: '2026-07-01T00:00:00.000Z',
+			to: '2026-07-02T00:00:00.000Z',
+		});
+		expect(mockRequest).toHaveBeenCalledWith(
+			'/islands/ABCD-0000/metrics/hour',
+			'test-token',
+			expect.objectContaining({
+				method: 'GET',
+				query: expect.objectContaining({
+					from: '2026-07-01T00:00:00.000Z',
+					to: '2026-07-02T00:00:00.000Z',
+				}),
+			}),
+		);
+	});
+
+	const metricCases: Array<{
+		// Shared island-metric handler signature (all share IntervalInput)
+		fn: (
+			ctx: EpicGamesContext,
+			input: { code: string; interval?: 'day' | 'hour' | 'minute' },
+		) => Promise<unknown>;
+		segment: string;
+	}> = [
+		{ fn: Islands.getPlays, segment: 'plays' },
+		{ fn: Islands.getUniquePlayers, segment: 'unique-players' },
+		{ fn: Islands.getMinutesPlayed, segment: 'minutes-played' },
+		{
+			fn: Islands.getAvgMinutesPerPlayer,
+			segment: 'average-minutes-per-player',
+		},
+		{ fn: Islands.getPeakCcu, segment: 'peak-ccu' },
+		{ fn: Islands.getFavorites, segment: 'favorites' },
+		{ fn: Islands.getRecommendations, segment: 'recommendations' },
+		{ fn: Islands.getRetention, segment: 'retention' },
+	];
+
+	for (const { fn, segment } of metricCases) {
+		it(`island metric ${segment} → /metrics/day/${segment}`, async () => {
+			mockRequest.mockResolvedValueOnce({ intervals: [] });
+			await fn(mockCtx(), { code: 'CODE-1', interval: 'day' });
+			expect(mockRequest).toHaveBeenCalledWith(
+				`/islands/CODE-1/metrics/day/${segment}`,
+				'test-token',
+				expect.objectContaining({ method: 'GET', bearer: true }),
+			);
+		});
+	}
+});
+
+describe('Epic Games remote-control handlers (mocked HTTP)', () => {
+	it('initiateSession → PUT /remote/control/session', async () => {
+		await RemoteControl.initiateSession(mockCtx(), {});
+		expect(mockRequest).toHaveBeenCalledWith(
+			'/remote/control/session',
+			'test-token',
+			expect.objectContaining({
+				method: 'PUT',
+				baseUrl: 'http://127.0.0.1:30010',
+			}),
+		);
+	});
+
+	it('batch → PUT /remote/batch with Requests body', async () => {
+		await RemoteControl.batch(mockCtx(), {
+			requests: [{ RequestId: 1, URL: '/remote/info', Verb: 'GET' }],
+		});
+		expect(mockRequest).toHaveBeenCalledWith(
+			'/remote/batch',
+			'test-token',
+			expect.objectContaining({
+				method: 'PUT',
+				body: {
+					Requests: [{ RequestId: 1, URL: '/remote/info', Verb: 'GET' }],
+				},
+			}),
+		);
+	});
+
+	it('corsPreflight → OPTIONS /remote', async () => {
+		await RemoteControl.corsPreflight(mockCtx(), {});
+		expect(mockRequest).toHaveBeenCalledWith(
+			'/remote',
+			'test-token',
+			expect.objectContaining({ method: 'OPTIONS' }),
+		);
+	});
+
+	it('getPreset → GET /remote/preset/{name}', async () => {
+		await RemoteControl.getPreset(mockCtx(), { presetName: 'MyPreset' });
+		expect(mockRequest).toHaveBeenCalledWith(
+			'/remote/preset/MyPreset',
+			'test-token',
+			expect.objectContaining({ method: 'GET' }),
+		);
+	});
+
+	it('getPresetMetadata → GET .../metadata', async () => {
+		await RemoteControl.getPresetMetadata(mockCtx(), {
+			presetName: 'MyPreset',
+		});
+		expect(mockRequest).toHaveBeenCalledWith(
+			'/remote/preset/MyPreset/metadata',
+			'test-token',
+			expect.objectContaining({ method: 'GET' }),
+		);
+	});
+
+	it('getPresetMetadataKey → GET .../metadata/{key}', async () => {
+		await RemoteControl.getPresetMetadataKey(mockCtx(), {
+			presetName: 'MyPreset',
+			key: 'author',
+		});
+		expect(mockRequest).toHaveBeenCalledWith(
+			'/remote/preset/MyPreset/metadata/author',
+			'test-token',
+			expect.objectContaining({ method: 'GET' }),
+		);
+	});
+
+	it('putPresetMetadataKey → PUT .../metadata/{key}', async () => {
+		await RemoteControl.putPresetMetadataKey(mockCtx(), {
+			presetName: 'MyPreset',
+			key: 'author',
+			value: 'dev',
+		});
+		expect(mockRequest).toHaveBeenCalledWith(
+			'/remote/preset/MyPreset/metadata/author',
+			'test-token',
+			expect.objectContaining({
+				method: 'PUT',
+				body: { Value: 'dev' },
+			}),
+		);
+	});
+
+	it('deletePresetMetadataKey → DELETE .../metadata/{key}', async () => {
+		await RemoteControl.deletePresetMetadataKey(mockCtx(), {
+			presetName: 'MyPreset',
+			key: 'author',
+		});
+		expect(mockRequest).toHaveBeenCalledWith(
+			'/remote/preset/MyPreset/metadata/author',
+			'test-token',
+			expect.objectContaining({ method: 'DELETE' }),
+		);
+	});
+
+	it('getPresetProperty → GET .../property/{name}', async () => {
+		await RemoteControl.getPresetProperty(mockCtx(), {
+			presetName: 'MyPreset',
+			propertyName: 'Location',
+		});
+		expect(mockRequest).toHaveBeenCalledWith(
+			'/remote/preset/MyPreset/property/Location',
+			'test-token',
+			expect.objectContaining({ method: 'GET' }),
+		);
+	});
+
+	it('updatePresetProperty → PUT .../property/{name}', async () => {
+		await RemoteControl.updatePresetProperty(mockCtx(), {
+			presetName: 'MyPreset',
+			propertyName: 'Location',
+			value: { X: 1, Y: 2, Z: 3 },
+		});
+		expect(mockRequest).toHaveBeenCalledWith(
+			'/remote/preset/MyPreset/property/Location',
+			'test-token',
+			expect.objectContaining({
+				method: 'PUT',
+				body: { PropertyValue: { X: 1, Y: 2, Z: 3 } },
+			}),
+		);
+	});
+
+	it('invokePresetFunction → PUT .../function/{name}', async () => {
+		await RemoteControl.invokePresetFunction(mockCtx(), {
+			presetName: 'MyPreset',
+			functionName: 'DoSomething',
+			parameters: { a: 1 },
+		});
+		expect(mockRequest).toHaveBeenCalledWith(
+			'/remote/preset/MyPreset/function/DoSomething',
+			'test-token',
+			expect.objectContaining({
+				method: 'PUT',
+				body: { Parameters: { a: 1 } },
+			}),
+		);
+	});
+
+	it('describeObject → PUT /remote/object/describe', async () => {
+		await RemoteControl.describeObject(mockCtx(), {
+			objectPath: '/Game/Map.Map:PersistentLevel.Actor',
+		});
+		expect(mockRequest).toHaveBeenCalledWith(
+			'/remote/object/describe',
+			'test-token',
+			expect.objectContaining({
+				method: 'PUT',
+				body: { objectPath: '/Game/Map.Map:PersistentLevel.Actor' },
+			}),
+		);
+	});
+
+	it('callObjectFunction → PUT /remote/object/call', async () => {
+		await RemoteControl.callObjectFunction(mockCtx(), {
+			objectPath: '/Game/A',
+			functionName: 'SetActorLocation',
+			parameters: { NewLocation: { X: 0 } },
+		});
+		expect(mockRequest).toHaveBeenCalledWith(
+			'/remote/object/call',
+			'test-token',
+			expect.objectContaining({
+				method: 'PUT',
+				body: expect.objectContaining({
+					objectPath: '/Game/A',
+					functionName: 'SetActorLocation',
+				}),
+			}),
+		);
+	});
+
+	it('putObjectProperty → PUT /remote/object/property', async () => {
+		await RemoteControl.putObjectProperty(mockCtx(), {
+			objectPath: '/Game/A',
+			access: 'WRITE_ACCESS',
+			// colliding key must not override the real objectPath
+			propertyValues: { bHidden: true, objectPath: 'spoofed' },
+		});
+		const call = mockRequest.mock.calls.find(
+			(c) => c[0] === '/remote/object/property',
+		);
+		expect(call).toBeDefined();
+		expect(call?.[2]).toEqual(
+			expect.objectContaining({
+				method: 'PUT',
+				body: expect.objectContaining({
+					objectPath: '/Game/A',
+					access: 'WRITE_ACCESS',
+					bHidden: true,
+				}),
+			}),
+		);
+		// reserved keys win over propertyValues
+		expect(
+			(call?.[2] as { body: { objectPath: string } }).body.objectPath,
+		).toBe('/Game/A');
+	});
+
+	it('getObjectThumbnail → PUT /remote/object/thumbnail', async () => {
+		await RemoteControl.getObjectThumbnail(mockCtx(), {
+			objectPath: '/Game/Asset.Asset',
+		});
+		expect(mockRequest).toHaveBeenCalledWith(
+			'/remote/object/thumbnail',
+			'test-token',
+			expect.objectContaining({ method: 'PUT' }),
+		);
+	});
+
+	it('listBlueprintCallableFunctions extracts Functions from describe', async () => {
+		mockRequest.mockResolvedValueOnce({
+			Name: 'Actor',
+			Functions: [{ Name: 'SetActorLocation' }, { Name: 'Destroy' }],
+			Properties: [{ Name: 'Location' }],
+		});
+		const result = await RemoteControl.listBlueprintCallableFunctions(
+			mockCtx(),
+			{ objectPath: '/Game/A' },
+		);
+		expect(mockRequest).toHaveBeenCalledWith(
+			'/remote/object/describe',
+			'test-token',
+			expect.objectContaining({
+				method: 'PUT',
+				body: expect.objectContaining({
+					objectPath: '/Game/A',
+					access: 'READ_ACCESS',
+				}),
+			}),
+		);
+		// Distinct from describeObject: returns filtered functions list only
+		expect(result).toEqual({
+			objectPath: '/Game/A',
+			functions: [{ Name: 'SetActorLocation' }, { Name: 'Destroy' }],
+			count: 2,
+		});
+		expect(result).not.toHaveProperty('Properties');
+		expect(result).not.toHaveProperty('Name');
+	});
+
+	it('listBlueprintCallableFunctions returns empty when no Functions key', async () => {
+		mockRequest.mockResolvedValueOnce({ Name: 'Actor' });
+		const result = await RemoteControl.listBlueprintCallableFunctions(
+			mockCtx(),
+			{ objectPath: '/Game/A' },
+		);
+		expect(result).toEqual({
+			objectPath: '/Game/A',
+			functions: [],
+			count: 0,
+		});
+	});
+
+	it('waitForObjectEvent → PUT /remote/object/event', async () => {
+		await RemoteControl.waitForObjectEvent(mockCtx(), {
+			objectPath: '/Game/A',
+			eventName: 'OnChanged',
+		});
+		expect(mockRequest).toHaveBeenCalledWith(
+			'/remote/object/event',
+			'test-token',
+			expect.objectContaining({
+				method: 'PUT',
+				body: expect.objectContaining({
+					objectPath: '/Game/A',
+					eventName: 'OnChanged',
+				}),
+			}),
+		);
+	});
+});
