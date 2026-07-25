@@ -13,6 +13,7 @@ export type AllErrors =
 	| (string & {});
 
 export const BaseProviders = [
+	'anchorbrowser',
 	'agentql',
 	'ahrefs',
 	'airtable',
@@ -103,6 +104,7 @@ export const BaseProviders = [
 ] as const;
 
 export const ProviderDisplayNames = {
+	anchorbrowser: 'Anchor Browser',
 	agentql: 'AgentQL',
 	ahrefs: 'Ahrefs',
 	airtable: 'Airtable',
@@ -200,6 +202,7 @@ export function formatProviderDisplayName(plugin: string): string {
 }
 
 export type AllProviders =
+	| 'anchorbrowser'
 	| 'agentql'
 	| 'ahrefs'
 	| 'airtable'
